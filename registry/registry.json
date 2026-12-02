@@ -1,0 +1,166 @@
+{
+  "schema_version": 2,
+  "repo": "project-template",
+  "source_repo": "dataciviclab/project-template",
+  "updated_at": "2026-12-02",
+  "gcs": {
+    "clean": "year",
+    "prefix": "project-template/"
+  },
+  "datasets": [
+    {
+      "slug": "demo_saldi_stato",
+      "name": "Demo Saldi Stato",
+      "description": "Demo — saldi di finanza pubblica (BDAP) usato come esempio di struttura.",
+      "source_id": "openbdap",
+      "tags": [
+        "demo",
+        "finanza-pubblica",
+        "saldi"
+      ],
+      "category": "finanza-pubblica",
+      "period": {
+        "start": 2003,
+        "end": 2024
+      },
+      "partitions": {
+        "2022": 23
+      },
+      "columns": [
+        {
+          "name": "anno",
+          "type": "INTEGER",
+          "role": "dimension",
+          "semantic_type": "year"
+        },
+        {
+          "name": "risparmio_pubblico",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "saldo_netto",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "indebitamento_netto",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "ricorso_mercato",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "avanzo_primario",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "spese_correnti",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "spese_interessi",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "spese_conto_capitale",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "spese_acq_att_fin",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "spese_rimborso_prestiti",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "spese_complessive",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "spese_finali",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "spese_fin_netto_att_fin",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "entrate_tributarie",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "entrate_extra_tributarie",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "entr_alien_patr_riscos",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "riscossione_crediti",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "entr_accensione_prestiti",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "entrate_finali",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "entr_fin_netto_risco_cred",
+          "type": "DOUBLE",
+          "role": "metric"
+        },
+        {
+          "name": "entrate_correnti",
+          "type": "DOUBLE",
+          "role": "metric"
+        }
+      ],
+      "mart_refs": [
+        "demo_saldi_stato__mart_ok"
+      ],
+      "last_run": {
+        "at": "2026-12-02T01:06:27.625675+00:00",
+        "year": 2022,
+        "status": "SUCCESS"
+      }
+    }
+  ],
+  "marts": [
+    {
+      "slug": "demo_saldi_stato__mart_ok",
+      "dataset": "demo_saldi_stato",
+      "table": "mart_ok",
+      "layout": "year",
+      "year": 2022,
+      "primary_key": [
+        "anno"
+      ]
+    }
+  ],
+  "checks": [],
+  "codelists": []
+}
