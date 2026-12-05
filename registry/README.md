@@ -13,4 +13,4 @@ generati dal builder `toolkit registry build`.
   `make registry-write` (dry-run: `make registry`)
 
 Consumer cross-repo leggono questi artifact: la documentazione del contratto
-vive nel toolkit (`toolkit_registry_show`) e nel catalogo del Lab.
+vive nel toolkit (`toolkit registry show`) e nel catalogo del Lab.
