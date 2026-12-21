@@ -10,96 +10,119 @@ TOOLKIT = toolkit
 # ha il nome definitivo non serve toccare nulla.
 REPO_SLUG ?= $(notdir $(CURDIR))
 
+# Selezione anni: vuoto = default del dataset (tutti gli anni configurati);
+# "latest" = ultimo anno configurato; oppure lista esplicita (es. 2024,2025).
+# In CI arriva dal reusable (input `years` -> DCL_PIPELINE_YEARS).
+YEARS ?= $(DCL_PIPELINE_YEARS)
+STEP ?= all
+
 # --- Layer del repo (ADR-001, modello multi-dataset) ------------------------
 #   datasets/  dataset principali (una dir per dataset, ognuna con dataset.yml)
 #   compose/   dataset derivati che leggono più dataset o support (gira dopo)
 #   support/   anagrafiche condivise usate dagli altri layer (gira prima)
 # Ogni dir è un "dataset" a sé: il comando toolkit riceve il --config.
-# I path relativi in dataset.yml sono risolti rispetto alla dir del file.
 
 DATASETS := $(shell find datasets -name dataset.yml 2>/dev/null | sort)
 COMPOSE  := $(shell find compose -name dataset.yml 2>/dev/null | sort)
 SUPPORT  := $(shell find support -name dataset.yml 2>/dev/null | sort)
 
-# --- Esecuzione -------------------------------------------------------------
+ALL_BATCH := .tmp/all.txt
+SUPPORT_BATCH := .tmp/support.txt
+COMPOSE_BATCH := .tmp/compose.txt
 
-# support seeds: anagrafiche prima di tutto
-.PHONY: seeds
-seeds:
-	@for f in $(SUPPORT); do \
-		echo "=== $$f ==="; \
-		$(TOOLKIT) run --config "$$f" || exit 1; \
-	done
+YEAR_FLAG = $(if $(strip $(YEARS)),--years $(strip $(YEARS)),)
 
-.PHONY: run
-run:
-	@for f in $(DATASETS); do \
-		echo "=== $$f ==="; \
-		$(TOOLKIT) run --config "$$f" || exit 1; \
-	done
+# config_for(<slug>): dataset.yml di un singolo dataset (datasets/, compose/, support/)
+config_for = $(firstword $(wildcard datasets/$(1)/dataset.yml compose/$(1)/dataset.yml support/$(1)/dataset.yml))
 
-.PHONY: compose
-compose:
-	@for f in $(COMPOSE); do \
-		echo "=== $$f (compose) ==="; \
-		$(TOOLKIT) run --config "$$f" || exit 1; \
-	done
+.PHONY: seeds run run-all run-batch run-raw run-clean run-mart compose batch-all \
+        check test lint registry registry-write dashboard clean clean-runs help FORCE
+
+# --- Batch toolkit -----------------------------------------------------------
+
+$(ALL_BATCH): FORCE
+	@mkdir -p .tmp
+	@printf '%s\n' $(SUPPORT) $(DATASETS) $(COMPOSE) > $@
+
+$(SUPPORT_BATCH): FORCE
+	@mkdir -p .tmp
+	@printf '%s\n' $(SUPPORT) > $@
+
+$(COMPOSE_BATCH): FORCE
+	@mkdir -p .tmp
+	@printf '%s\n' $(COMPOSE) > $@
 
 # Ordine: support → dataset → compose
-.PHONY: run-all
-run-all: seeds run compose
+run-all: $(ALL_BATCH)
+	@$(TOOLKIT) run --batch $(ALL_BATCH) --step all $(YEAR_FLAG)
+
+run: run-all
+
+# Fasi del batch completo: richiedono gli input del layer in locale
+# (raw per clean, clean per mart).
+run-raw: $(ALL_BATCH)
+	@$(TOOLKIT) run --batch $(ALL_BATCH) --step raw $(YEAR_FLAG)
+
+run-clean: $(ALL_BATCH)
+	@$(TOOLKIT) run --batch $(ALL_BATCH) --step clean $(YEAR_FLAG)
+
+run-mart: $(ALL_BATCH)
+	@$(TOOLKIT) run --batch $(ALL_BATCH) --step mart $(YEAR_FLAG)
+
+# Support seeds: anagrafiche prima di tutto
+seeds: $(SUPPORT_BATCH)
+	@if grep -q . $(SUPPORT_BATCH); then \
+		$(TOOLKIT) run --batch $(SUPPORT_BATCH) --step $(STEP) $(YEAR_FLAG); \
+	else \
+		echo "Nessun support dataset"; \
+	fi
+
+# Compose: leggono gli output dei dataset fratelli
+compose: $(COMPOSE_BATCH)
+	@if grep -q . $(COMPOSE_BATCH); then \
+		$(TOOLKIT) run --batch $(COMPOSE_BATCH) --step $(STEP) $(YEAR_FLAG); \
+	else \
+		echo "Nessun compose dataset"; \
+	fi
 
 # Batch selettivo: batch.txt (un dataset.yml per riga) è generato dal workflow
 # pipeline quando detect-paths è impostato, oppure da `make batch-all` in locale.
-.PHONY: run-batch
 run-batch:
 	@test -s batch.txt || (echo "❌ batch.txt vuoto — genera con: make batch-all"; exit 1)
-	$(TOOLKIT) run --batch batch.txt
+	@$(TOOLKIT) run --batch batch.txt --step $(STEP) $(YEAR_FLAG)
 
-.PHONY: batch-all
 batch-all:
-	@find datasets compose support -name dataset.yml 2>/dev/null | sort > batch.txt
-	@echo "📦 $(shell wc -l < batch.txt | tr -d ' ') dataset in batch.txt"
+	@printf '%s\n' $(SUPPORT) $(DATASETS) $(COMPOSE) > batch.txt
+	@echo "📦 $$(grep -c . batch.txt) dataset in batch.txt"
 
-# make run-<slug> / make status-<slug> — slug = nome della dir del dataset
-run-%:
-	@config=$$(find datasets compose -maxdepth 2 -name dataset.yml -path "*/$*/dataset.yml" | head -1); \
-	[ -n "$$config" ] || { echo "❌ Dataset '$*' non trovato"; exit 1; }; \
-	echo "=== $* ==="; \
-	$(TOOLKIT) run --config "$$config"
+# Singolo dataset: make run/<slug> (compat: make run-<slug>)
+run/% run-%:
+	@cfg="$(call config_for,$*)"; \
+	test -n "$$cfg" || { echo "❌ Dataset '$*' non trovato"; exit 1; }; \
+	$(TOOLKIT) run --config "$$cfg" $(YEAR_FLAG)
 
-status-%:
-	@config=$$(find datasets compose -maxdepth 2 -name dataset.yml -path "*/$*/dataset.yml" | head -1); \
-	[ -n "$$config" ] || { echo "❌ Dataset '$*' non trovato"; exit 1; }; \
-	$(TOOLKIT) inspect runs --config "$$config"
+status/% status-%:
+	@cfg="$(call config_for,$*)"; \
+	test -n "$$cfg" || { echo "❌ Dataset '$*' non trovato"; exit 1; }; \
+	$(TOOLKIT) inspect runs --config "$$cfg"
 
 # --- Validazione config -----------------------------------------------------
 
-# Preflight: valida config e verifica la raggiungibilità delle fonti (rete).
-# Non si ferma al primo errore: riporta tutti i config rotti e poi esce 1.
-.PHONY: check
-check:
-	@fail=0; \
-	for f in $(SUPPORT) $(DATASETS) $(COMPOSE); do \
-		echo "→ $$f"; \
-		if $(TOOLKIT) run preflight --config "$$f" > /dev/null 2>&1; then \
-			echo "  ✅ OK"; \
-		else \
-			echo "  ❌ FAIL"; \
-			fail=1; \
-		fi; \
-	done; \
-	if [ $$fail -eq 0 ]; then echo "✅ All configs valid"; else echo "❌ Alcuni config non validi"; exit 1; fi
+# Preflight aggregato su tutti i dataset (config + raggiungibilità fonti, rete).
+check: $(ALL_BATCH)
+	@if grep -q . $(ALL_BATCH); then \
+		$(TOOLKIT) run preflight --batch $(ALL_BATCH) $(YEAR_FLAG); \
+	else \
+		echo "✅ All configs valid (nessuna config)"; \
+	fi
 
 # --- Test -------------------------------------------------------------------
 
-.PHONY: test
 test:
 	pytest tests/ dashboard/tests/ -v
 
 # --- Registry (artifact catalogo — dry-run di default) ----------------------
 
-.PHONY: registry registry-write
 registry:
 	$(TOOLKIT) registry build --prefix $(REPO_SLUG)
 
@@ -108,20 +131,31 @@ registry-write:
 
 # --- Dashboard (richiede: pip install -e ".[dashboard]") --------------------
 
-.PHONY: dashboard
 dashboard:
 	cd dashboard && streamlit run app.py --server.headless=true
 
 # --- Pulizia -----------------------------------------------------------------
 
-.PHONY: clean
 clean:
 	rm -rf out/data/_runs out/data/probe out/data/raw out/data/clean out/data/mart out/data/cross .tmp/ batch.txt
 
-.PHONY: clean-runs
 clean-runs:
 	rm -rf out/data/_runs/
 
-.PHONY: help
+FORCE:
+
 help:
-	@grep -E '^[a-zA-Z_-]+:' Makefile | sort
+	@echo "dataset repo — Makefile (toolkit)"
+	@echo ""
+	@echo "  make check                       preflight aggregato di tutte le config (rete)"
+	@echo "  make run-all | run               support → dataset → compose (RAW → CLEAN → MART)"
+	@echo "  make run-raw|run-clean|run-mart  batch di tutte le config su un solo layer"
+	@echo "  make run/<slug>                  pipeline di un dataset (es. run/demo-saldi-stato)"
+	@echo "  make status/<slug>               ultimo run e stato di un dataset"
+	@echo "  make seeds | compose             solo support / solo compose"
+	@echo "  make batch-all + run-batch       esecuzione selettiva da batch.txt"
+	@echo "  make test                        pytest su tests/ e dashboard/tests/"
+	@echo "  make registry | registry-write   catalogo artifact"
+	@echo "  make clean | clean-runs          pulizia output / run record"
+	@echo ""
+	@echo "Variabili: YEARS=latest|2024,2025  STEP=all|raw|clean|mart (batch/seeds/compose)"

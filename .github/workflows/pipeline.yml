@@ -7,9 +7,20 @@ on:
       - "datasets/**"
       - "compose/**"
       - "support/**"
-  schedule:
-    - cron: "0 6 1 * *"
-  workflow_dispatch: {}
+  # Schedule disattivato nel template: il demo pubblicherebbe dati finti e
+  # aggiornerebbe il registry. Nel repo reale riattivalo con la cadenza del dataset.
+  # schedule:
+  #   - cron: "0 6 1 * *"
+  workflow_dispatch:
+    inputs:
+      datasets:
+        description: "Uno o più slug separati da virgola (o path dataset.yml). Vuoto = tutti. Vedi ADR-002."
+        required: false
+        default: ""
+      years:
+        description: "Anni per il run: vuoto = default; 'latest' = ultimo anno configurato; oppure lista (es. 2024,2025)."
+        required: false
+        default: ""
 
 concurrency:
   group: pipeline-${{ github.event.pull_request.number || github.ref || 'schedule' }}
@@ -25,6 +36,8 @@ jobs:
       # detect-paths abilita il batch selettivo: dopo un merge si rieseguono
       # solo i dataset toccati (il reusable genera batch.txt e chiama `make run-batch`).
       detect-paths: "datasets support compose"
+      datasets: ${{ inputs.datasets }}
+      years: ${{ inputs.years }}
       # extra pyproject da installare (aggiungi `raw` se il repo ha script di estrazione)
       install-extras: "dev,pipeline"
     permissions:
