@@ -7,8 +7,10 @@ on:
       - "datasets/**"
       - "compose/**"
       - "support/**"
-  schedule:
-    - cron: "0 6 1 * *"
+  # Schedule disattivato nel template: il demo pubblicherebbe dati finti e
+  # aggiornerebbe il registry. Nel repo reale riattivalo con la cadenza del dataset.
+  # schedule:
+  #   - cron: "0 6 1 * *"
   workflow_dispatch:
     inputs:
       datasets:
