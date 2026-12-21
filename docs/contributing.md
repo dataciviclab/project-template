@@ -33,9 +33,9 @@ file dichiarati, path, tabelle mart e struttura minima della config.
 Per uno smoke test end-to-end (preflight + run di tutti i dataset):
 
 ```sh
-make check   # valida i dataset.yml senza eseguire
+make check   # valida i dataset.yml senza eseguire (preflight aggregato)
 make seeds   # esegue i support dataset
-make run     # esegue tutti i dataset (RAW → CLEAN → MART)
+make run     # alias di run-all: support → dataset → compose (RAW → CLEAN → MART)
 ```
 
 Se il run fallisce per un problema del motore, apri il bug nel repo `toolkit`.
@@ -71,15 +71,26 @@ passo manuale per pubblicare: basta far passare `make run` in CI.
 ## Comandi canonici toolkit
 
 ```sh
-make check      # preflight su tutti i dataset (senza eseguire)
+make check      # preflight aggregato su tutti i dataset (senza eseguire)
 make seeds      # esegue i support dataset
-make run-all    # support → dataset → compose (RAW → CLEAN → MART)
+make run-all    # support → dataset → compose (RAW → CLEAN → MART; alias: make run)
+make run-raw    # solo un layer sul batch (richiede gli input del layer in locale)
+make run-clean
+make run-mart
 make test       # pytest su tests/ e dashboard/tests/
 ```
+
+Selezione anni e step:
+
+- `make run-all YEARS=latest` — ultimo anno configurato di ogni dataset; vuoto = tutti
+- `make run-all YEARS=2024,2025` — lista esplicita (stessa per ogni config)
+- `make run-batch STEP=all|raw|clean|mart` — batch selettivo da `batch.txt`
 
 Per dataset singolo:
 
 ```sh
+make run/<slug>        # pipeline completa di un dataset (compat: make run-<slug>)
+make status/<slug>     # storico run e stato
 toolkit run --config datasets/<slug>/dataset.yml
 toolkit validate --config datasets/<slug>/dataset.yml
 toolkit inspect runs --config datasets/<slug>/dataset.yml     # storico run e stato

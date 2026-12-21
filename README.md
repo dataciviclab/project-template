@@ -72,7 +72,7 @@ repo di ecosistema).
 Lab, modello multi-dataset, ADR-001):
 
 - `datasets/` + `support/` + `compose/` — contratti dei dataset (`dataset.yml` + `sql/`)
-- `Makefile` — interfaccia stabile: `make seeds`, `make run`, `make check`
+- `Makefile` — interfaccia stabile e sottile (batch, fasi, `check`): `make run-all`, `make run/<slug>`, `make check`
 - `pyproject.toml` — dipendenze e config (extra `dev`, `pipeline`, `dashboard`)
 - `docs/` — documentazione locale
 - `tests/` — contract tests minimi
@@ -106,7 +106,7 @@ La struttura resta invariata. Non serve capire tutto subito.
 
 ```bash
 pip install -e ".[dev,pipeline]"
-make check        # valida tutti i dataset.yml (preflight, richiede rete)
+make check        # preflight aggregato di tutti i dataset.yml (richiede rete)
 make seeds        # esegue i support dataset
 make run-all      # support → dataset → compose (RAW → CLEAN → MART)
 make test         # pytest su tests/ e dashboard/tests/
@@ -114,9 +114,11 @@ make test         # pytest su tests/ e dashboard/tests/
 
 Comandi utili:
 
-- `make run-<slug>` — un solo dataset, es. `make run-demo-saldi-stato`
-- `make status-<slug>` — ultimo run e stato di un dataset
-- `make batch-all` + `make run-batch` — esecuzione selettiva da `batch.txt`
+- `make run/<slug>` (compat `make run-<slug>`) — un solo dataset, es. `make run/demo-saldi-stato`
+- `make status/<slug>` (compat `make status-<slug>`) — ultimo run e stato di un dataset
+- `make run-raw` / `run-clean` / `run-mart` — batch su un solo layer (richiede gli input del layer in locale)
+- `make batch-all` + `make run-batch STEP=all|raw|clean|mart` — esecuzione selettiva da `batch.txt`
+- `make run-all YEARS=latest` (o `YEARS=2024,2025`) — selezione anni per-config; vuoto = tutti
 
 Nota di contratto:
 
