@@ -97,7 +97,7 @@ Se stai clonando il template per un nuovo progetto:
 2. rinomina o sostituisci `datasets/demo-saldi-stato/` con i tuoi dataset
 3. aggiungi le anagrafiche condivise in `support/` e i derivati in `compose/`
 4. sostituisci lo slug della repo: `REPO_SLUG` nel `Makefile`, `name`/`Home`/`source_id` in `pyproject.toml`
-5. aggiorna la riga `schedule` del pipeline alle cadenze del dataset
+5. riattiva lo `schedule` del pipeline (commentato nel template) con le cadenze del dataset
 6. esegui `make check` e `make test`
 
 La struttura resta invariata. Non serve capire tutto subito.
