@@ -13,6 +13,7 @@ Markers: contract (contratto pubblico, artifact format).
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -166,3 +167,50 @@ def test_no_run_outputs_committed() -> None:
         if path.suffix.lower() in BLOCKED_OUT_EXTENSIONS or "_runs" in path.parts:
             offenders.append(str(path.relative_to(REPO_ROOT)).replace("\\", "/"))
     assert not offenders, f"Non committare output di run in out/: {offenders}"
+
+
+@pytest.mark.contract
+def test_dashboard_dependencies_pin_lab_connectors_from_pypi() -> None:
+    """Il template modello per i nuovi repo usa il range PyPI, non git main."""
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    dashboard_deps = pyproject["project"]["optional-dependencies"]["dashboard"]
+    lab_deps = [dep for dep in dashboard_deps if dep.startswith("lab-connectors")]
+    assert len(lab_deps) == 1, f"attesa una sola dipendenza lab-connectors: {lab_deps}"
+    spec = lab_deps[0]
+    assert "git+" not in spec, f"lab-connectors non deve puntare a git main: {spec}"
+    assert re.search(r"~=\d+\.\d+\.\d+", spec), f"range compatibile ~= mancante: {spec}"
+
+    requirements = (REPO_ROOT / "dashboard" / "requirements.txt").read_text(encoding="utf-8")
+    req_lines = [
+        line.strip()
+        for line in requirements.splitlines()
+        if line.strip().startswith("lab-connectors")
+    ]
+    assert req_lines == [spec], f"requirements dashboard diverso da pyproject: {req_lines}"
+
+
+@pytest.mark.contract
+def test_dashboard_imports_only_official_lab_connectors_api() -> None:
+    """La dashboard modello usa solo i moduli ufficiali del contratto LC."""
+    allowed_prefixes = (
+        "lab_connectors.branding",
+        "lab_connectors.duckdb.queries",
+        "lab_connectors.duckdb.sql_page",
+        "lab_connectors.formatters",
+        "lab_connectors.registry",
+    )
+    files = [
+        REPO_ROOT / "dashboard" / "app.py",
+        REPO_ROOT / "dashboard" / "sources.py",
+        *sorted((REPO_ROOT / "dashboard" / "pages").glob("*.py")),
+    ]
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        for line in text.splitlines():
+            match = re.match(r"from\s+(lab_connectors[\w.]*)\s+import", line.strip())
+            if not match:
+                continue
+            module = match.group(1)
+            assert module in allowed_prefixes or any(
+                module.startswith(f"{prefix}.") for prefix in allowed_prefixes
+            ), f"{path.relative_to(REPO_ROOT)}: import LC non ufficiale: {module}"
