@@ -170,15 +170,16 @@ def test_no_run_outputs_committed() -> None:
 
 
 @pytest.mark.contract
-def test_dashboard_dependencies_pin_lab_connectors_from_pypi() -> None:
-    """Il template modello per i nuovi repo usa il range PyPI, non git main."""
+def test_dashboard_dependencies_use_lab_connectors_main() -> None:
+    """Scelta transitoria: le dashboard installano lab-connectors da main."""
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     dashboard_deps = pyproject["project"]["optional-dependencies"]["dashboard"]
     lab_deps = [dep for dep in dashboard_deps if dep.startswith("lab-connectors")]
     assert len(lab_deps) == 1, f"attesa una sola dipendenza lab-connectors: {lab_deps}"
     spec = lab_deps[0]
-    assert "git+" not in spec, f"lab-connectors non deve puntare a git main: {spec}"
-    assert re.search(r"~=\d+\.\d+\.\d+", spec), f"range compatibile ~= mancante: {spec}"
+    assert spec == (
+        "lab-connectors[duckdb] @ git+https://github.com/dataciviclab/lab-connectors.git"
+    ), f"lab-connectors deve puntare a main: {spec}"
 
     requirements = (REPO_ROOT / "dashboard" / "requirements.txt").read_text(encoding="utf-8")
     req_lines = [

@@ -15,7 +15,7 @@ license = "MIT"
 # duckdb: dipendenza runtime (usata dai test SQL e dal motore).
 # toolkit è CLI esterno → vive nell'extra `pipeline`.
 # lab-connectors è un servizio condiviso del Lab: le dashboard lo dichiarano
-# nell'extra `dashboard` con range compatibile della minor (`~=`).
+# nell'extra `dashboard` da main (scelta transitoria).
 dependencies = [
     "duckdb>=1.5.3,<2",
 ]
@@ -41,7 +41,7 @@ dashboard = [
     "altair>=6.2",
     "pandas>=3.0",
     "duckdb>=1.5.3",
-    "lab-connectors[duckdb]~=0.22.1",
+    "lab-connectors[duckdb] @ git+https://github.com/dataciviclab/lab-connectors.git",
 ]
 
 [project.urls]
