@@ -2,4 +2,4 @@ streamlit>=1.61
 plotly>=5.18
 altair>=6.2
 pandas>=3.0
-lab-connectors[duckdb]~=0.22.0
+lab-connectors[duckdb]~=0.22.1

@@ -41,7 +41,7 @@ dashboard = [
     "altair>=6.2",
     "pandas>=3.0",
     "duckdb>=1.5.3",
-    "lab-connectors[duckdb]~=0.22.0",
+    "lab-connectors[duckdb]~=0.22.1",
 ]
 
 [project.urls]
